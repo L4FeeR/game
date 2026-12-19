@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Leap Tag — platformer tag online</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root { --bg:#0f1220; --card:#1a1f33; --line:#2c3350; --text:#e8ebf5; --muted:#8d94b0; --accent:#ff4d6d; --ok:#3ddc97; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; touch-action:none; }
+  .screen { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .hidden { display:none !important; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px; width:100%; max-width:420px; box-shadow:0 20px 60px #0008; }
+  h1 { margin:0 0 4px; font-size:34px; letter-spacing:-1px; }
+  h1 span { color:var(--accent); }
+  h2 { margin:0 0 16px; font-size:20px; }
+  p.sub { margin:0 0 22px; color:var(--muted); }
+  label { display:block; font-size:13px; color:var(--muted); margin:14px 0 6px; }
+  input, select { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0f1324; color:var(--text); font-size:16px; outline:none; }
+  input:focus, select:focus { border-color:var(--accent); }
+  button { cursor:pointer; border:0; border-radius:10px; padding:12px 16px; font-size:16px; font-weight:600; background:var(--accent); color:#fff; width:100%; margin-top:14px; }
+  button.secondary { background:#2a3150; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; align-items:flex-end; }
+  .row > * { flex:1; }
+  .row button { flex:0 0 auto; width:auto; }
+  .divider { text-align:center; color:var(--muted); font-size:13px; margin:18px 0 4px; }
+  .err { color:#ff8fa3; font-size:14px; min-height:20px; margin-top:12px; }
+  .warn { color:#ffd8a8; background:#3a2a14; border:1px solid #6b4a1f; border-radius:10px; font-size:13px; line-height:1.4; padding:10px 12px; margin-top:12px; }
+  .code { font-family:ui-monospace,Menlo,monospace; font-size:40px; letter-spacing:8px; text-align:center; background:#0f1324; border-radius:12px; padding:10px; margin-bottom:8px; }
+  ul.players { list-style:none; padding:0; margin:8px 0 0; max-height:260px; overflow:auto; }
+  ul.players li { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; background:#0f1324; margin-bottom:6px; }
+  .dot { width:16px; height:16px; border-radius:50%; flex:0 0 auto; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:20px; background:#2a3150; color:var(--muted); margin-left:auto; }
+  .muted { color:var(--muted); font-size:14px; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+  #timer { position:absolute; top:12px; left:50%; transform:translateX(-50%); font-size:28px; font-weight:800; background:#0009; padding:4px 16px; border-radius:10px; font-variant-numeric:tabular-nums; }
+  #board { position:absolute; top:12px; right:12px; background:#0009; border-radius:10px; padding:8px 12px; font-size:14px; min-width:170px; }
+  #board div { display:flex; gap:8px; align-items:center; padding:2px 0; }
+  #board .t { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--muted); }
+  #board .it { color:var(--accent); font-weight:700; }
+  #roomtag { position:absolute; top:12px; left:12px; background:#0009; border-radius:10px; padding:6px 12px; font-size:13px; color:var(--muted); }
+  #flash { position:absolute; top:22%; left:0; right:0; text-align:center; font-size:30px; font-weight:800; text-shadow:0 3px 12px #000; opacity:0; transition:opacity .25s; }
+  #countdown { position:absolute; top:50%; left:0; right:0; transform:translateY(-50%); text-align:center; font-size:120px; font-weight:900; text-shadow:0 6px 30px #000; }
+  #youit { position:absolute; bottom:44px; left:0; right:0; text-align:center; font-size:20px; font-weight:800; color:var(--accent); text-shadow:0 2px 10px #000; }
+  #help { position:absolute; bottom:12px; left:12px; color:var(--muted); font-size:12px; background:#0007; padding:4px 8px; border-radius:6px; }
+  table.res { width:100%; border-collapse:collapse; margin:6px 0 4px; }
+  table.res td { padding:8px 6px; border-bottom:1px solid var(--line); }
+  table.res td:last-child { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .winner { color:var(--ok); font-weight:700; }
+  .back { display:inline-block; color:var(--muted); text-decoration:none; font-size:14px; margin-bottom:12px; }
+  .back:hover { color:var(--text); }
+  #touchCtl { position:absolute; left:0; right:0; bottom:18px; display:flex; justify-content:space-between; padding:0 18px; pointer-events:none; }
+  #touchCtl div { display:flex; gap:14px; }
+  #touchCtl button { pointer-events:auto; width:74px; height:74px; border-radius:50%; background:#ffffff1f; border:2px solid #ffffff40; color:#fff; font-size:26px; margin:0; padding:0; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #touchCtl button.on { background:#ffffff55; }
+</style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="menu" class="screen">
+  <div class="card">
+    <a class="back" href="../">← All games</a>
+    <h1>Leap <span>Tag</span></h1>
+    <p class="sub">Platformer tag online. Run, jump, climb — and don't be IT when the clock runs out.</p>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="14" placeholder="Player" autocomplete="off">
+    <button id="createBtn">Create room</button>
+    <div class="divider">or join a friend</div>
+    <div class="row">
+      <div><label for="joinCode">Room code</label><input id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px"></div>
+      <button id="joinBtn" class="secondary">Join</button>
+    </div>
+    <div class="err" id="menuErr"></div>
+    <div class="warn hidden" id="netWarn">Your network blocks direct game connections (common on school/office Wi-Fi), so the game will play through a relay server. It still works, with a little more lag.</div>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby" class="screen hidden">
+  <div class="card">
+    <h2>Room code</h2>
+    <div class="code" id="lobbyCode">-----</div>
+    <button id="copyBtn" class="secondary" style="margin-top:0">Copy invite link</button>
+    <label>Players <span id="pcount"></span></label>
+    <ul class="players" id="plist"></ul>
+    <div id="hostControls">
+      <label for="dur">Round length</label>
+      <select id="dur"><option value="60">60 seconds</option><option value="90" selected>90 seconds</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select>
+      <button id="startBtn">Start game</button>
+    </div>
+    <div class="warn hidden" id="lobbyNote"></div>
+    <p class="muted" id="waitMsg" style="text-align:center;margin-top:16px">Waiting for the host to start…</p>
+    <button id="leaveBtn" class="secondary">Leave room</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results" class="screen hidden" style="background:#0008">
+  <div class="card">
+    <h2>Round over</h2>
+    <p class="muted" style="margin:-8px 0 8px">Least time as IT wins.</p>
+    <table class="res" id="resTable"></table>
+    <div id="resHost">
+      <button id="againBtn">Play again</button>
+      <button id="toLobbyBtn" class="secondary">Back to lobby</button>
+    </div>
+    <p class="muted" id="resWait" style="text-align:center;margin-top:16px">Waiting for the host…</p>
+  </div>
+</div>
+
+<canvas id="game"></canvas>
+<div id="hud" class="hidden">
+  <div id="roomtag"></div>
+  <div id="timer">0:00</div>
+  <div id="board"></div>
+  <div id="flash"></div>
+  <div id="countdown"></div>
+  <div id="youit"></div>
+  <div id="help">Move: A/D or ←/→ · Jump: W/↑/Space · Drop down: S/↓</div>
+  <div id="touchCtl" class="hidden"><div><button data-k="l">◀</button><button data-k="r">▶</button></div><div><button data-k="d">▼</button><button data-k="j">▲</button></div></div>
+</div>
+
+<script>
+'use strict';
+// ---------- constants ----------
+const PREFIX = 'leaptag-v1-';
+const W = 1280, H = 720, HW = 15, HH = 19;              // world size, player half-size
+const RUN = 330, IT_RUN = 352, ACCEL = 3400, AIR_ACCEL = 2300;
+const GRAV = 2300, JUMP_V = 860, MAX_FALL = 1150, SPRING_V = 1250;
+const COYOTE = 0.09, JUMP_BUF = 0.12, DROP_TIME = 0.25;
+const NOTAGBACK = 1.5, COUNTDOWN = 3;                    // no freeze after a tag; just no instant tag-back
+const SEND_HZ = 30, INTERP = 0.1;                        // network rate, client render delay for opponents
+const MAX_PLAYERS = 8;
+// Connection helpers. STUN lets players behind home routers / mobile data find each other.
+// Networks that block all UDP (some school/office Wi-Fi) also need a TURN relay: get free
+// credentials (e.g. metered.ca or Cloudflare Calls TURN) and add them to TURN_SERVERS like:
+//   { urls: ['turn:YOUR_HOST:443?transport=tcp', 'turns:YOUR_HOST:443'], username: '...', credential: '...' }
+const TURN_SERVERS = [];
+const ICE_SERVERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:global.stun.twilio.com:3478' },
+  ...TURN_SERVERS,
+];
+const PEER_OPTS = { debug: 1, config: { iceServers: ICE_SERVERS } };
+const COLORS = ['#4dabf7','#ffd43b','#69db7c','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b'];
+// solids: [x,y,w,h] full blocks · plats: [x,y,w] one-way ledges (jump up through, ↓ to drop) · springs: [x,y,w]
+const FLOOR = [0, 680, 1280, 40];
+const floorSpawns = [100, 260, 420, 580, 700, 860, 1020, 1180].map(x => [x, 680 - HH - 1]);
+const MAPS = [
+  { name:'Rooftops', sky:['#1d2350', '#4b2f63'],
+    solids:[FLOOR],
+    plats:[[80,560,240],[960,560,240],[380,440,200],[700,440,200],[60,320,220],[530,320,220],[1000,320,220],[250,200,200],[830,200,200],[540,90,200]],
+    springs:[[40,668,48],[1192,668,48]],
+    spawns: floorSpawns },
+  { name:'The Tower', sky:['#14283f', '#2f5d62'],
+    solids:[FLOOR, [560,500,160,180]],
+    plats:[[100,580,200],[980,580,200],[300,470,180],[800,470,180],[80,360,200],[1000,360,200],[560,380,160],[300,250,180],[800,250,180],[540,140,200],[60,140,140],[1080,140,140]],
+    springs:[[616,488,48],[40,668,48],[1192,668,48]],
+    spawns: [[100,660],[260,660],[420,660],[860,660],[1020,660],[1180,660],[640,500 - HH - 1],[200,580 - HH - 1]] },
+  { name:'Scaffold', sky:['#2b1d3a', '#6b3a4a'],
+    solids:[FLOOR, [300,520,40,160], [940,520,40,160]],
+    plats:[[80,590,160],[520,590,240],[1040,590,160],[240,480,160],[880,480,160],[60,380,160],[440,380,400],[1060,380,160],[240,270,180],[860,270,180],[80,160,160],[560,160,160],[1040,160,160]],
+    springs:[[616,668,48]],
+    spawns: floorSpawns },
+];
+
+// ---------- dom ----------
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d');
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+
+// ---------- state ----------
+let peer = null, isHost = false, hostConn = null, myId = null, roomCode = null;
+const conns = new Map();               // host only: peerId -> conn
+const players = new Map();             // id -> player
+const game = { phase:'menu', map:0, timeLeft:0, cd:0, it:null, dur:90, round:0 };
+let snaps = [];                        // client interpolation buffer (host timestamps)
+let lastBroadcast = 0, stateSeq = 0, lastStateSeq = -1, clockOffset = null;
+let posSeq = 0, lastPosSent = 0, pingMs = null;
+
+const now = () => performance.now() / 1000;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function genCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)];
+  return s;
+}
+function myName() {
+  const n = $('name').value.trim().slice(0, 14) || 'Player' + Math.floor(Math.random() * 100);
+  store.set('tag-name', n);
+  return n;
+}
+function menuError(msg) { $('menuErr').textContent = msg || ''; }
+
+// ---------- menu ----------
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+$('name').value = store.get('tag-name') || '';
+const urlRoom = new URLSearchParams(location.search).get('room');
+if (urlRoom) { $('joinCode').value = urlRoom.toUpperCase(); }
+
+$('createBtn').onclick = () => createRoom();
+$('joinBtn').onclick = () => joinRoom($('joinCode').value.trim().toUpperCase());
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('leaveBtn').onclick = () => leave();
+$('copyBtn').onclick = async () => {
+  const link = location.origin + location.pathname + '?room=' + roomCode;
+  try { await navigator.clipboard.writeText(link); $('copyBtn').textContent = 'Copied!'; }
+  catch { prompt('Copy this link:', link); }
+  setTimeout(() => $('copyBtn').textContent = 'Copy invite link', 1500);
+};
+$('startBtn').onclick = () => hostStartRound();
+$('againBtn').onclick = () => hostStartRound();
+$('toLobbyBtn').onclick = () => { game.phase = 'lobby'; broadcast({ t:'lobbyback' }); enterLobbyUI(); hostBroadcastLobby(); };
+$('dur').onchange = () => { game.dur = +$('dur').value; hostBroadcastLobby(); };
+
+function setBusy(b, which) {
+  $('createBtn').disabled = b; $('joinBtn').disabled = b;
+  $('createBtn').textContent = b && which === 'create' ? 'Connecting…' : 'Create room';
+  $('joinBtn').textContent = b && which === 'join' ? 'Joining…' : 'Join';
+}
+
+function createRoom(attempt = 0) {
+  menuError(''); setBusy(true, 'create');
+  const name = myName();
+  roomCode = genCode();
+  peer = new Peer(PREFIX + roomCode, PEER_OPTS);
+  peer.on('open', id => {
+    isHost = true; myId = id;
+    players.clear();
+    players.set(id, newPlayer(id, name, COLORS[0]));
+    game.phase = 'lobby';
+    setBusy(false);
+    history.replaceState(null, '', '?room=' + roomCode);
+    hostStartRelay(roomCode);
+    enterLobbyUI(); hostBroadcastLobby();
+  });
+  peer.on('connection', hostAccept);
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id' && attempt < 5) { peer.destroy(); createRoom(attempt + 1); return; }
+    console.warn(err);
+    if (game.phase === 'menu') { setBusy(false); menuError('Could not create room: ' + err.type); }
+  });
+  peer.on('disconnected', () => { if (peer && !peer.destroyed) peer.reconnect(); });
+}
+
+// ---------- relay fallback ----------
+// Direct WebRTC is used when possible (lowest lag). Networks that block UDP (school/office
+// Wi-Fi) can't do that, so players there talk to the host through a free public MQTT
+// broker over secure WebSockets (port 443), which those networks allow.
+const RELAY_URL = 'wss://public.cloud.shiftr.io';
+const RELAY_LOGIN = { username: 'public', password: 'public' };
+const MQTT_LIB = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
+const RELAY_HZ = 20;                     // gentler update rate over the relay
+let relay = null, netBlocked = false, joinTimer = null, relayTimer = null;
+const relayConns = new Map();            // host only: clientId -> RelayConn
+const topic = (code, sub) => 'leaptag-v1/' + code + '/' + sub;
+const randId = () => 'r-' + Math.random().toString(36).slice(2, 10);
+
+class RelayConn {                        // same shape as a PeerJS DataConnection
+  constructor(id, pubTopic, wrapFrom) { this.peer = id; this.pub = pubTopic; this.wrap = wrapFrom; this.open = true; this.isRelay = true; this.h = {}; this.lastHeard = now(); }
+  on(ev, fn) { (this.h[ev] ||= []).push(fn); }
+  emit(ev, ...a) { (this.h[ev] || []).forEach(f => f(...a)); }
+  send(m) { if (this.open && relay) relay.publish(this.pub, JSON.stringify(this.wrap ? { f: this.wrap, m } : m)); }
+  close() { if (!this.open) return; this.open = false; this.emit('close'); }
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => { if (window.mqtt) return res(); const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+}
+async function connectRelay() {
+  if (relay) return relay;
+  await loadScript(MQTT_LIB);
+  return new Promise((res, rej) => {
+    const c = mqtt.connect(RELAY_URL, { ...RELAY_LOGIN, clientId: 'leaptag_' + Math.random().toString(36).slice(2, 12), connectTimeout: 8000, reconnectPeriod: 2000, clean: true });
+    const to = setTimeout(() => { c.end(true); rej(new Error('relay timeout')); }, 10000);
+    c.once('connect', () => { clearTimeout(to); relay = c; res(c); });
+  });
+}
+
+// Host: listen for relay players in this room.
+async function hostStartRelay(code) {
+  try {
+    const c = await connectRelay();
+    if (!isHost || roomCode !== code) return;
+    c.subscribe(topic(code, 'h'));
+    c.on('message', (tp, buf) => {
+      if (!isHost || tp !== topic(code, 'h')) return;
+      let d; try { d = JSON.parse(buf.toString()); } catch { return; }
+      const id = typeof d.f === 'string' ? d.f.slice(0, 64) : '';
+      const m = d.m;
+      if (!id || !m || typeof m !== 'object') return;
+      let conn = relayConns.get(id);
+      if (!conn) {
+        if (m.t !== 'hello') return;
+        conn = new RelayConn(id, topic(code, 'c/' + id));
+        relayConns.set(id, conn);
+        hostAccept(conn);
+      }
+      conn.lastHeard = now();
+      if (m.t === 'bye') { relayConns.delete(id); conn.close(); return; }
+      conn.emit('data', m);
+    });
+  } catch {
+    $('lobbyNote').textContent = 'The relay server is unreachable right now, so only players on networks that allow direct connections can join.';
+    show('lobbyNote', true);
+  }
+}
+
+function wireHostConn(c) {
+  c.on('data', clientOnMessage);
+  c.on('close', () => { if (hostConn === c && game.phase !== 'menu') { leave(); menuError('The host left the room.'); } });
+}
+
+function joinRoom(code) {
+  menuError('');
+  if (!/^[A-Z0-9]{5}$/.test(code)) { menuError('Enter the 5-character room code.'); return; }
+  setBusy(true, 'join');
+  const name = myName();
+  roomCode = code; isHost = false;
+  let usingRelay = false;
+  const fail = msg => { clearTimeout(joinTimer); clearTimeout(relayTimer); leave(); menuError(msg); };
+
+  // Fallback: talk to the host through the relay.
+  const startRelay = async () => {
+    if (usingRelay || hostConn) return;
+    usingRelay = true;
+    const id = myId || randId(); myId = id;
+    try { await connectRelay(); } catch { fail('Could not connect (direct connections are blocked and the relay is unreachable).'); return; }
+    if (roomCode !== code || hostConn) return;
+    relay.subscribe(topic(code, 'c/' + id));
+    const c = new RelayConn(id, topic(code, 'h'), id);
+    relay.on('message', (tp, buf) => {
+      if (tp !== topic(code, 'c/' + id) || hostConn !== c) return;
+      let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+      c.lastHeard = now();
+      c.emit('data', m);
+    });
+    hostConn = c; wireHostConn(c);
+    c.send({ t:'hello', name });
+  };
+
+  // Overall limit: the host must welcome us by then.
+  joinTimer = setTimeout(() => fail('Could not join room ' + code + '. Check the code, or ask the host to create a new room.'), 25000);
+  // Try direct first; switch to the relay if it hasn't opened soon (immediately on blocked networks).
+  relayTimer = setTimeout(startRelay, netBlocked ? 0 : 6000);
+
+  peer = new Peer(PEER_OPTS);
+  peer.on('open', id => {
+    if (!myId) myId = id;
+    if (usingRelay) return;
+    const dc = peer.connect(PREFIX + code, { serialization: 'json' });
+    dc.on('open', () => {
+      if (usingRelay || hostConn) { dc.close(); return; }
+      clearTimeout(relayTimer);
+      hostConn = dc; wireHostConn(dc);
+      dc.send({ t:'hello', name });
+    });
+  });
+  peer.on('error', err => {
+    console.warn(err);
+    if (err.type === 'peer-unavailable' && game.phase === 'menu') fail('Room ' + code + ' not found.');
+    // other errors (e.g. matchmaking server down): the relay fallback keeps trying
+  });
+}
+
+function sayBye() {
+  try {
+    if (isHost) broadcast({ t:'hostbye' });
+    else if (hostConn && hostConn.open) hostConn.send({ t:'bye' });
+  } catch {}
+}
+addEventListener('pagehide', sayBye);
+
+function leave() {
+  sayBye();
+  clearTimeout(joinTimer); clearTimeout(relayTimer);
+  try { if (peer) peer.destroy(); } catch {}
+  try { if (relay) relay.end(false); } catch {}
+  relay = null; relayConns.clear();
+  peer = null; hostConn = null; isHost = false; myId = null;
+  conns.clear(); players.clear(); snaps = [];
+  game.phase = 'menu';
+  history.replaceState(null, '', location.pathname);
+  setBusy(false);
+  show('lobby', false); show('results', false); show('hud', false); show('menu', true); show('lobbyNote', false);
+}
+
+// Probe once: if no public (srflx/relay) ICE candidate shows up, UDP is probably blocked.
+async function checkNetwork() {
+  try {
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    let ok = false;
+    pc.onicecandidate = e => { if (e.candidate && / typ (srflx|relay)/.test(e.candidate.candidate)) ok = true; };
+    pc.createDataChannel('probe');
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r => setTimeout(r, 4000));
+    pc.close();
+    netBlocked = !ok; show('netWarn', !ok);
+  } catch {}
+}
+checkNetwork();
+
+// ---------- players ----------
+function newPlayer(id, name, color) {
+  return { id, name, color, x: W/2, y: H/2, px: W/2, py: H/2, rx: W/2, ry: H/2,
+           itTime: 0, noTagId: null, noTagUntil: 0, playing: false, lastSeq: -1, lastPosT: 0, f: 1, body: null };
+}
+function freeColor() {
+  const used = new Set([...players.values()].map(p => p.color));
+  return COLORS.find(c => !used.has(c)) || COLORS[players.size % COLORS.length];
+}
+
+// ---------- host networking ----------
+function hostAccept(conn) {
+  conn.on('data', msg => hostOnMessage(conn, msg));
+  conn.on('close', () => hostRemove(conn.peer, conn));
+  conn.on('error', () => hostRemove(conn.peer, conn));
+}
+
+function hostOnMessage(conn, msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.t === 'hello') {
+    if (players.size >= MAX_PLAYERS) { conn.send({ t:'error', msg:'Room is full (8 players max).' }); setTimeout(() => conn.close(), 300); return; }
+    const name = String(msg.name || 'Player').slice(0, 14);
+    conns.set(conn.peer, conn);
+    players.set(conn.peer, newPlayer(conn.peer, name, freeColor()));
+    conn.send({ t:'welcome', id: conn.peer });
+    hostBroadcastLobby();
+    if (game.phase === 'playing' || game.phase === 'ended') {
+      conn.send({ t:'start', map: game.map, dur: game.dur, round: game.round });
+      if (game.phase === 'ended') conn.send(endMessage());
+    }
+  } else if (msg.t === 'p') {
+    // Each player runs their own physics; the host only sanity-checks the result.
+    const p = players.get(conn.peer);
+    if (!p || !p.playing || game.phase !== 'playing' || msg.r !== game.round || game.cd > 0) return;
+    if (!(msg.s > p.lastSeq)) return;          // drop stale / out-of-order packets
+    p.lastSeq = msg.s;
+    const t = now(), dt = Math.max(0.05, t - p.lastPosT); p.lastPosT = t;
+    let dx = (+msg.x || 0) - p.x, dy = (+msg.y || 0) - p.y;
+    const d = Math.hypot(dx, dy), maxD = SPRING_V * dt * 2 + 40;
+    if (d > maxD) { dx *= maxD / d; dy *= maxD / d; }
+    p.x = clamp(p.x + dx, HW, W - HW); p.y = clamp(p.y + dy, HH, H - HH);
+    p.f = msg.f === -1 ? -1 : 1;
+  } else if (msg.t === 'ping') {
+    conn.send({ t:'pong', c: msg.c });
+  }
+}
+
+function hostRemove(id, conn) {
+  if (!conns.has(id) || conns.get(id) !== conn) return;   // ignore a stale direct attempt if they joined via relay
+  relayConns.delete(id);
+  conns.delete(id);
+  const p = players.get(id);
+  players.delete(id);
+  if (p && game.phase === 'playing') {
+    const active = [...players.values()].filter(q => q.playing);
+    if (active.length < 2) { hostEndRound(); }
+    else if (game.it === id) {
+      const np = active[Math.floor(Math.random() * active.length)];
+      game.it = np.id;
+      broadcast({ t:'tag', from: null, to: np.id, left: p.name }); onTag(null, np.id, p.name);
+    }
+  }
+  hostBroadcastLobby();
+}
+
+function broadcast(msg) { for (const c of conns.values()) if (c.open) c.send(msg); }
+
+function hostBroadcastLobby() {
+  const msg = { t:'lobby', hostId: myId, phase: game.phase, dur: game.dur,
+    players: [...players.values()].map(p => ({ id:p.id, name:p.name, color:p.color, playing:p.playing })) };
+  broadcast(msg);
+  applyLobby(msg);
+}
+
+function hostStartRound() {
+  if (players.size < 2) return;
+  game.map = Math.floor(Math.random() * MAPS.length);
+  game.dur = +$('dur').value;
+  game.timeLeft = game.dur; game.cd = COUNTDOWN; game.round++;
+  const list = [...players.values()];
+  const spawns = MAPS[game.map].spawns.slice().sort(() => Math.random() - .5);
+  list.forEach((p, i) => {
+    const [x, y] = spawns[i % spawns.length];
+    Object.assign(p, { x, y, px:x, py:y, rx:x, ry:y, f:1, body: makeBody(x, y), itTime:0, noTagId:null, noTagUntil:0, playing:true, lastSeq:-1, lastPosT:now() });
+  });
+  game.it = list[Math.floor(Math.random() * list.length)].id;
+  game.phase = 'playing';
+  broadcast({ t:'start', map: game.map, dur: game.dur, round: game.round });
+  enterGameUI();
+  hostBroadcastLobby();
+  hostSendState();
+  flash(players.get(game.it).name + ' is IT!', players.get(game.it).color);
+}
+
+function hostSendState() {
+  const msg = { t:'s', n: ++stateSeq, ts: Math.round(now() * 1000), r: game.round,
+    tl: Math.round(game.timeLeft * 10) / 10, cd: Math.round(game.cd * 10) / 10, it: game.it,
+    p: [...players.values()].filter(p => p.playing).map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.itTime * 10) / 10, p.f || 1]) };
+  broadcast(msg);
+}
+
+function hostSimulate(dt) {
+  const t = now();
+  if (game.cd > 0) { game.cd = Math.max(0, game.cd - dt); return; }
+  game.timeLeft -= dt;
+  const map = MAPS[game.map];
+  for (const p of players.values()) if (p.playing && p.id === game.it) p.itTime += dt;
+  const me = players.get(myId);
+  if (me && me.playing && me.body) {      // host runs its own physics; clients send theirs
+    stepBody(me.body, localInput(), dt, map, myId === game.it ? IT_RUN : RUN);
+    me.x = me.body.x; me.y = me.body.y; me.f = me.body.f;
+  }
+  const it = players.get(game.it);
+  if (it) {
+    for (const p of players.values()) {
+      if (!p.playing || p.id === it.id) continue;
+      if (it.noTagId === p.id && t < it.noTagUntil) continue;
+      if (Math.abs(p.x - it.x) < HW * 2 + 4 && Math.abs(p.y - it.y) < HH * 2 + 4) {
+        game.it = p.id;
+        p.noTagId = it.id; p.noTagUntil = t + NOTAGBACK;
+        broadcast({ t:'tag', from: it.id, to: p.id }); onTag(it.id, p.id);
+        break;
+      }
+    }
+  }
+  if (game.timeLeft <= 0) { game.timeLeft = 0; hostEndRound(); }
+}
+
+function endMessage() {
+  return { t:'end', results: [...players.values()].filter(p => p.playing).sort((a, b) => a.itTime - b.itTime)
+    .map(p => ({ id:p.id, name:p.name, color:p.color, itTime: Math.round(p.itTime * 10) / 10 })) };
+}
+function hostEndRound() {
+  hostSendState();
+  game.phase = 'ended';
+  const msg = endMessage();
+  broadcast(msg); showResults(msg.results);
+  for (const p of players.values()) p.playing = false;
+  hostBroadcastLobby();
+}
+
+// ---------- client networking ----------
+function clientOnMessage(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  switch (msg.t) {
+    case 'welcome': myId = msg.id; clearTimeout(joinTimer); clearTimeout(relayTimer); break;
+    case 'hostbye': leave(); menuError('The host left the room.'); break;
+    case 'error': leave(); menuError(msg.msg); break;
+    case 'lobby': applyLobby(msg); if (game.phase === 'menu' || (msg.phase === 'lobby' && game.phase !== 'lobby')) { game.phase = 'lobby'; enterLobbyUI(); } break;
+    case 'lobbyback': game.phase = 'lobby'; enterLobbyUI(); break;
+    case 'start':
+      game.map = msg.map; game.dur = msg.dur; game.round = msg.round; game.phase = 'playing';
+      snaps = []; lastStateSeq = -1; clockOffset = null;
+      for (const p of players.values()) p.playing = false;
+      enterGameUI(); break;
+    case 's': clientState(msg); break;
+    case 'tag': onTag(msg.from, msg.to, msg.left); break;
+    case 'end': game.phase = 'ended'; showResults(msg.results); break;
+    case 'pong': pingMs = Math.round((now() - msg.c) * 1000); break;
+  }
+}
+
+function applyLobby(msg) {
+  game.dur = msg.dur;
+  const seen = new Set();
+  for (const info of msg.players) {
+    seen.add(info.id);
+    let p = players.get(info.id);
+    if (!p) { p = newPlayer(info.id, info.name, info.color); players.set(info.id, p); }
+    p.name = info.name; p.color = info.color;
+    if (!isHost) p.playingLobby = info.playing;
+  }
+  for (const id of [...players.keys()]) if (!seen.has(id)) players.delete(id);
+  renderLobby(msg.hostId);
+}
+
+function clientState(msg) {
+  if (msg.r !== game.round || !(msg.n > lastStateSeq)) return;   // stale or out of order: ignore
+  lastStateSeq = msg.n;
+  const t = now(), ts = msg.ts / 1000;
+  // Estimate host clock offset from the least-delayed packets, drifting slowly.
+  const sample = t - ts;
+  if (clockOffset === null || sample < clockOffset) clockOffset = sample;
+  else clockOffset += (sample - clockOffset) * 0.02;
+  game.timeLeft = msg.tl; game.cd = msg.cd; game.it = msg.it;
+  const pos = new Map();
+  const active = new Set();
+  for (const [id, x, y, itTime, f] of msg.p) {
+    const p = players.get(id); if (!p) continue;
+    active.add(id);
+    const firstSeen = !p.playing;
+    p.playing = true; p.itTime = itTime; p.x = x; p.y = y;
+    pos.set(id, [x, y]);
+    if (id === myId) {
+      // We own our position; only snap if the host disagrees a lot (new round, rejected move).
+      if (firstSeen || !p.body || game.cd > 0) { p.px = x; p.py = y; p.body = makeBody(x, y); }
+    } else { p.f = f; if (firstSeen) { p.rx = x; p.ry = y; } }
+  }
+  for (const p of players.values()) if (!active.has(p.id)) p.playing = false;
+  snaps.push({ ts, pos });
+  if (snaps.length > 30) snaps.shift();
+}
+
+function clientTick(dt) {
+  const inp = localInput();
+  const t = now();
+  // move ourselves instantly — no waiting for the host
+  const me = players.get(myId);
+  if (me && me.playing && me.body && game.phase === 'playing' && game.cd <= 0) {
+    stepBody(me.body, inp, dt, MAPS[game.map], myId === game.it ? IT_RUN : RUN);
+    me.px = me.body.x; me.py = me.body.y; me.f = me.body.f;
+  }
+  if (hostConn && hostConn.open && me && me.playing && t - lastPosSent >= 1 / (hostConn.isRelay ? RELAY_HZ : SEND_HZ) - 0.002) {
+    hostConn.send({ t:'p', s: ++posSeq, r: game.round, x: Math.round(me.px * 10) / 10, y: Math.round(me.py * 10) / 10, f: me.f });
+    lastPosSent = t;
+  }
+  // draw opponents INTERP seconds in the past (host clock), interpolating between snapshots
+  if (clockOffset === null || !snaps.length) return;
+  const rt = t - clockOffset - (hostConn && hostConn.isRelay ? 0.16 : INTERP);   // relay has more jitter
+  let a = null, b = null;
+  for (let i = snaps.length - 1; i >= 0; i--) { if (snaps[i].ts <= rt) { a = snaps[i]; b = snaps[i + 1] || null; break; } }
+  const n = snaps.length;
+  for (const p of players.values()) {
+    if (p.id === myId || !p.playing) continue;
+    let x = p.x, y = p.y;
+    if (a && b && a.pos.has(p.id) && b.pos.has(p.id)) {
+      const k = clamp((rt - a.ts) / (b.ts - a.ts), 0, 1);
+      const [ax, ay] = a.pos.get(p.id), [bx, by] = b.pos.get(p.id);
+      x = ax + (bx - ax) * k; y = ay + (by - ay) * k;
+    } else if (!b && n >= 2 && snaps[n - 1].pos.has(p.id) && snaps[n - 2].pos.has(p.id)) {
+      // packets late: keep them moving briefly along their last direction instead of freezing
+      const s1 = snaps[n - 2], s2 = snaps[n - 1], span = s2.ts - s1.ts;
+      const k = span > 0 ? Math.min(rt - s2.ts, 0.15) / span : 0;
+      const [ax, ay] = s1.pos.get(p.id), [bx, by] = s2.pos.get(p.id);
+      x = bx + (bx - ax) * k; y = by + (by - ay) * k;
+    }
+    // ease toward the target so corrections never teleport
+    const e = 1 - Math.exp(-dt * 30);
+    p.rx += (x - p.rx) * e; p.ry += (y - p.ry) * e;
+  }
+}
+setInterval(() => {
+  if (!isHost && hostConn && hostConn.open) hostConn.send({ t:'ping', c: now() });
+  // relay has no disconnect events: time out silent peers
+  if (isHost) for (const c of [...relayConns.values()]) if (now() - c.lastHeard > 10) { relayConns.delete(c.peer); c.close(); }
+  if (!isHost && hostConn && hostConn.isRelay && game.phase !== 'menu' && now() - hostConn.lastHeard > 10) { leave(); menuError('Lost connection to the host.'); }
+}, 2000);
+
+// ---------- platformer physics (shared by host and clients) ----------
+function makeBody(x, y) {
+  return { x, y, vx: 0, vy: 0, onGround: false, onPlat: false, coyote: 0, jumpBuf: 0, dropT: 0, jumpHeld: true, fromJump: false, f: 1 };
+}
+function overlaps(b, x, y, w, h) { return b.x + HW > x && b.x - HW < x + w && b.y + HH > y && b.y - HH < y + h; }
+function stepBody(b, inp, dt, map, speed) {
+  if (inp.jump && !b.jumpHeld) b.jumpBuf = JUMP_BUF;     // jump on press (buffered briefly)
+  b.jumpHeld = inp.jump;
+  if (inp.down && b.onGround && b.onPlat) b.dropT = DROP_TIME;
+  if (inp.x) b.f = inp.x > 0 ? 1 : -1;
+  let rem = dt;
+  while (rem > 1e-6) {                                    // small substeps: no tunnelling through ledges
+    const h = Math.min(rem, 1 / 120); rem -= h;
+    const target = inp.x * speed, a = b.onGround ? ACCEL : AIR_ACCEL;
+    b.vx = b.vx < target ? Math.min(target, b.vx + a * h) : Math.max(target, b.vx - a * h);
+    b.coyote = b.onGround ? COYOTE : b.coyote - h;       // a moment of grace after running off a ledge
+    b.jumpBuf -= h; b.dropT -= h;
+    if (b.jumpBuf > 0 && b.coyote > 0) { b.vy = -JUMP_V; b.jumpBuf = 0; b.coyote = 0; b.onGround = false; b.fromJump = true; }
+    if (b.vy >= 0) b.fromJump = false;
+    // heavier gravity on the way up when jump is released → tap for small hops, hold for big jumps
+    b.vy = Math.min(MAX_FALL, b.vy + GRAV * h * (b.fromJump && b.vy < 0 && !b.jumpHeld ? 2.2 : 1));
+    b.x += b.vx * h;
+    for (const [x, y, w, hh] of map.solids) if (overlaps(b, x, y, w, hh)) {
+      if (b.vx > 0) b.x = x - HW; else if (b.vx < 0) b.x = x + w + HW;
+      b.vx = 0;
+    }
+    if (b.x < HW) { b.x = HW; b.vx = 0; }
+    if (b.x > W - HW) { b.x = W - HW; b.vx = 0; }
+    const prevBottom = b.y + HH;
+    b.y += b.vy * h;
+    b.onGround = false; b.onPlat = false;
+    for (const [x, y, w, hh] of map.solids) if (overlaps(b, x, y, w, hh)) {
+      if (b.vy > 0) { b.y = y - HH; b.onGround = true; } else if (b.vy < 0) b.y = y + hh + HH;
+      b.vy = 0;
+    }
+    if (b.vy >= 0) {
+      for (const [x, y, w] of map.springs) if (b.x + HW > x && b.x - HW < x + w && prevBottom <= y + 0.5 && b.y + HH >= y) {
+        b.y = y - HH; b.vy = -SPRING_V; b.onGround = false; b.fromJump = false; break;
+      }
+      if (b.vy >= 0 && b.dropT <= 0) for (const [x, y, w] of map.plats) if (b.x + HW > x && b.x - HW < x + w && prevBottom <= y + 0.5 && b.y + HH >= y) {
+        b.y = y - HH; b.vy = 0; b.onGround = true; b.onPlat = true; break;
+      }
+    }
+    if (b.y < HH) { b.y = HH; if (b.vy < 0) b.vy = 0; }
+  }
+}
+
+function onTag(from, to, leftName) {
+  const a = players.get(from), b = players.get(to);
+  if (!b) return;
+  if (leftName) flash(leftName + ' left — ' + b.name + ' is IT!', b.color);
+  else if (a) flash(a.name + ' tagged ' + b.name + '!', b.color);
+  if (to === myId && navigator.vibrate) navigator.vibrate(120);
+}
+
+let flashTimer = null;
+function flash(text, color) {
+  const f = $('flash'); f.textContent = text; f.style.color = color || '#fff'; f.style.opacity = 1;
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => f.style.opacity = 0, 1600);
+}
+
+// ---------- input ----------
+const keys = new Set();
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+// on-screen buttons for phones / tablets
+const touchBtns = {};
+document.querySelectorAll('#touchCtl [data-k]').forEach(el => {
+  const k = el.dataset.k;
+  const on = e => { touchBtns[k] = true; el.classList.add('on'); e.preventDefault(); };
+  const off = e => { touchBtns[k] = false; el.classList.remove('on'); e.preventDefault(); };
+  el.addEventListener('touchstart', on, { passive:false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
+  el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
+});
+const isTouch = matchMedia('(pointer: coarse)').matches;
+function localInput() {
+  let x = 0;
+  if (keys.has('KeyA') || keys.has('ArrowLeft') || touchBtns.l) x -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight') || touchBtns.r) x += 1;
+  return { x,
+    jump: keys.has('KeyW') || keys.has('ArrowUp') || keys.has('Space') || !!touchBtns.j,
+    down: keys.has('KeyS') || keys.has('ArrowDown') || !!touchBtns.d };
+}
+
+// ---------- UI ----------
+function enterLobbyUI() {
+  show('menu', false); show('results', false); show('hud', false); show('lobby', true);
+  $('lobbyCode').textContent = roomCode;
+  $('dur').value = String(game.dur);
+}
+function enterGameUI() {
+  show('menu', false); show('lobby', false); show('results', false); show('hud', true);
+  show('touchCtl', isTouch); show('help', !isTouch);
+  updateRoomTag();
+}
+function updateRoomTag() {
+  $('roomtag').textContent = 'Room ' + roomCode + ' · ' + MAPS[game.map].name + (isHost ? ' · you host' + (relayConns.size ? ' · ' + relayConns.size + ' via relay' : '') : (pingMs !== null ? ' · ping ' + pingMs + ' ms' : '') + (hostConn && hostConn.isRelay ? ' · relay' : ''));
+}
+function renderLobby(hostId) {
+  const list = [...players.values()];
+  $('pcount').textContent = '(' + list.length + '/' + MAX_PLAYERS + ')';
+  $('plist').innerHTML = list.map(p => `<li><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}${p.id === hostId ? '<span class="tag">host</span>' : ''}${(p.playing || p.playingLobby) && game.phase !== 'lobby' ? '<span class="tag">in game</span>' : ''}</li>`).join('');
+  show('hostControls', isHost); show('waitMsg', !isHost);
+  $('startBtn').disabled = list.length < 2;
+  $('startBtn').textContent = list.length < 2 ? 'Need at least 2 players' : 'Start game';
+}
+function showResults(results) {
+  show('results', true);
+  $('resTable').innerHTML = results.map((r, i) => `<tr><td>${i + 1}.</td><td><span class="dot" style="background:${r.color};display:inline-block;vertical-align:middle;margin-right:8px"></span><span class="${i === 0 ? 'winner' : ''}">${esc(r.name)}${i === 0 ? ' 🏆' : ''}${r.id === myId ? ' (you)' : ''}</span></td><td>${r.itTime.toFixed(1)}s as IT</td></tr>`).join('');
+  show('resHost', isHost); show('resWait', !isHost);
+}
+function updateHUD() {
+  updateRoomTag();
+  const tl = Math.max(0, Math.ceil(game.timeLeft));
+  $('timer').textContent = Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
+  $('timer').style.color = tl <= 10 && game.cd <= 0 ? 'var(--accent)' : '';
+  $('countdown').textContent = game.phase === 'playing' && game.cd > 0 ? Math.ceil(game.cd) : '';
+  const list = [...players.values()].filter(p => p.playing).sort((a, b) => a.itTime - b.itTime);
+  $('board').innerHTML = list.map(p => `<div class="${p.id === game.it ? 'it' : ''}"><span class="dot" style="background:${p.color};width:10px;height:10px"></span>${esc(p.name)}${p.id === game.it ? ' (IT)' : ''}<span class="t">${p.itTime.toFixed(1)}s</span></div>`).join('');
+  const me = players.get(myId);
+  $('youit').textContent = me && me.playing && game.phase === 'playing' ? (game.it === myId ? "You're IT! Tag someone!" : '') : (game.phase === 'playing' ? 'Spectating — you will join next round' : '');
+}
+
+// ---------- rendering ----------
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+}
+addEventListener('resize', resize); resize();
+
+function drawPos(p) {
+  if (isHost) return p.id === myId ? [p.x, p.y] : [p.rx, p.ry];
+  if (p.id === myId) return [p.px, p.py];
+  return [p.rx, p.ry];
+}
+
+// deterministic stars + skyline per map
+const scenery = MAPS.map((m, i) => {
+  let seed = 1234 + i * 977;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const b = [], st = [], win = [];
+  for (let x = -20; x < W; x += 46 + rnd() * 70) {
+    const top = 250 + rnd() * 320, w = 40 + rnd() * 60; b.push([x, top, w]);
+    for (let wy = top + 14; wy < 670; wy += 26) for (let wx = x + 8; wx < x + w - 10; wx += 16) if (rnd() < 0.18) win.push([wx, wy]);
+  }
+  for (let k = 0; k < 80; k++) st.push([rnd() * W, rnd() * 420, rnd() * 1.6 + 0.6, rnd() * 6]);
+  return { b, st, win };
+});
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+let frameDt = 1 / 60;
+
+function render() {
+  const cw = canvas.width, ch = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b0d18'; ctx.fillRect(0, 0, cw, ch);
+  if (game.phase !== 'playing' && game.phase !== 'ended') { drawMenuBackdrop(cw, ch); return; }
+  const s = Math.min(cw / W, ch / H);
+  ctx.setTransform(s, 0, 0, s, (cw - W * s) / 2, (ch - H * s) / 2);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  const map = MAPS[game.map], sc = scenery[game.map], t = now();
+  // sky, stars, city
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, map.sky[0]); g.addColorStop(1, map.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  for (const [x, y, r, ph] of sc.st) { ctx.globalAlpha = 0.3 + 0.3 * Math.sin(t * 1.3 + ph); ctx.fillRect(x, y, r, r); }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#0a0c1a88'; for (const [x, y, w] of sc.b) ctx.fillRect(x, y, w, H - y);
+  ctx.fillStyle = '#ffd98a33'; for (const [x, y] of sc.win) ctx.fillRect(x, y, 6, 9);
+  // solid blocks
+  for (const [x, y, w, h] of map.solids) {
+    ctx.fillStyle = '#1a1d33'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#4a5190'; ctx.fillRect(x, y, w, 6);
+  }
+  // one-way ledges
+  for (const [x, y, w] of map.plats) {
+    ctx.fillStyle = '#0006'; rr(x + 3, y + 6, w, 14, 6); ctx.fill();
+    ctx.fillStyle = '#353c74'; rr(x, y, w, 14, 6); ctx.fill();
+    ctx.fillStyle = '#9aa6ff'; rr(x, y, w, 5, 3); ctx.fill();
+  }
+  // springs
+  for (const [x, y, w] of map.springs) {
+    ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let i = 0; i <= 4; i++) ctx.lineTo(x + (i % 2 ? w - 10 : 10), y + 4 + i * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd43b'; rr(x, y, w, 5, 2); ctx.fill();
+  }
+  // players
+  const list = [...players.values()].filter(p => p.playing).sort((a, b) => (a.id === game.it) - (b.id === game.it));
+  for (const p of list) {
+    const [x, y] = drawPos(p);
+    const vy = p._ly === undefined ? 0 : (y - p._ly) / Math.max(frameDt, 1 / 240); p._ly = y;
+    p._vy = (p._vy || 0) * 0.7 + vy * 0.3;
+    const st = clamp(Math.abs(p._vy) / 2600, 0, 0.22);      // stretch when moving fast vertically
+    const w = HW * 2 * (1 - st * 0.7), h = HH * 2 * (1 + st), bx = x - w / 2, by = y + HH - h;
+    const isIt = p.id === game.it, f = p.f || 1;
+    if (isIt) { ctx.shadowColor = '#ff4d6d'; ctx.shadowBlur = 20 + 6 * Math.sin(t * 8); }
+    ctx.fillStyle = p.color; rr(bx, by, w, h, 9); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#00000026'; rr(bx, by + h * 0.62, w, h * 0.38, 9); ctx.fill();
+    ctx.lineWidth = p.id === myId ? 3 : 2; ctx.strokeStyle = isIt ? '#ff4d6d' : (p.id === myId ? '#fff' : '#00000066');
+    rr(bx, by, w, h, 9); ctx.stroke();
+    const ex = x + f * 4, ey = by + h * 0.36;
+    for (const o of [-6, 6]) {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + o, ey, 4, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + o + f * 1.5, ey + 1, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    if (isIt) {
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(ex - 10, ey - 9); ctx.lineTo(ex - 3, ey - 6); ctx.moveTo(ex + 10, ey - 9); ctx.lineTo(ex + 3, ey - 6); ctx.stroke();
+    }
+    ctx.textAlign = 'center'; ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillStyle = '#000a'; ctx.fillText(p.name, x + 1, by - 6);
+    ctx.fillStyle = '#fff'; ctx.fillText(p.name, x, by - 7);
+    if (isIt) {
+      ctx.fillStyle = '#ff4d6d'; rr(x - 13, by - 38, 26, 16, 5); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui, sans-serif'; ctx.fillText('IT', x, by - 26);
+    }
+  }
+  ctx.restore();
+}
+
+const deco = Array.from({ length: 14 }, (_, i) => ({ x: Math.random(), y: Math.random(), vx: (Math.random() - .5) * .04, vy: (Math.random() - .5) * .04, c: COLORS[i % COLORS.length] }));
+function drawMenuBackdrop(cw, ch) {
+  const dpr = window.devicePixelRatio || 1;
+  for (const d of deco) {
+    d.x += d.vx / 60; d.y += d.vy / 60;
+    if (d.x < 0 || d.x > 1) d.vx *= -1; if (d.y < 0 || d.y > 1) d.vy *= -1;
+    ctx.beginPath(); ctx.arc(d.x * cw, d.y * ch, 16 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = d.c + '33'; ctx.fill();
+  }
+}
+
+// ---------- main loop ----------
+let last = now();
+function frame() {
+  const t = now();
+  const dt = Math.min(0.05, t - last); last = t; frameDt = dt;
+  if (game.phase === 'playing') {
+    if (isHost) {
+      hostStep();                          // sim at display rate while visible (worker covers background)
+      const e = 1 - Math.exp(-dt * 25);    // smooth other players' incoming positions
+      for (const p of players.values()) if (p.id !== myId) { p.rx += (p.x - p.rx) * e; p.ry += (p.y - p.ry) * e; }
+    } else clientTick(dt);
+    updateHUD();
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Host simulation runs on a Web Worker timer: steady 60 Hz, and it keeps going
+// when the host's tab is in the background (where rAF/setInterval get throttled).
+let lastSim = now();
+function hostStep() {
+  const t = now();
+  if (!isHost || game.phase !== 'playing') { lastSim = t; return; }
+  const dt = Math.min(0.1, t - lastSim); lastSim = t;
+  hostSimulate(dt);
+  if (game.phase === 'playing' && t - lastBroadcast >= 1 / (relayConns.size ? RELAY_HZ : SEND_HZ) - 0.002) { hostSendState(); lastBroadcast = t; }
+}
+try {
+  const tw = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' })));
+  tw.onmessage = hostStep;
+} catch { setInterval(hostStep, 16); }
+</script>
+</body>
+</html>

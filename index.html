@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L4FeeR Games</title>
+<style>
+  :root { --bg:#0f1220; --card:#1a1f33; --line:#2c3350; --text:#e8ebf5; --muted:#8d94b0; --accent:#ff4d6d; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(1200px 600px at 50% -10%, #2a2f5a 0%, var(--bg) 60%); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { max-width:960px; margin:0 auto; padding:56px 20px 8px; }
+  h1 { margin:0; font-size:44px; letter-spacing:-1.5px; }
+  h1 span { color:var(--accent); }
+  header p { color:var(--muted); margin:8px 0 0; font-size:17px; }
+  main { max-width:960px; margin:0 auto; padding:28px 20px 60px; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap:22px; }
+  a.card { min-width:0; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden; color:inherit; text-decoration:none; transition:transform .15s, border-color .15s, box-shadow .15s; }
+  a.card:hover, a.card:focus-visible { transform:translateY(-4px); border-color:var(--accent); box-shadow:0 16px 40px #0008; outline:none; }
+  canvas { display:block; width:100%; max-width:100%; height:auto; aspect-ratio:16/9; background:#0b0d18; }
+  .info { padding:16px 18px 18px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .info h2 { margin:0; font-size:22px; }
+  .info p { margin:0; color:var(--muted); font-size:15px; line-height:1.45; flex:1; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .meta span { font-size:12px; padding:3px 9px; border-radius:20px; background:#0f1324; color:var(--muted); border:1px solid var(--line); }
+  .play { margin-top:10px; text-align:center; padding:11px; border-radius:10px; background:var(--accent); font-weight:700; }
+  .new { background:#3ddc9722 !important; color:#3ddc97 !important; border-color:#3ddc9755 !important; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:0 20px 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>L4FeeR <span>Games</span></h1>
+  <p>Pick a game, create a room, and send the code to your friends. Works in the browser, on phones too.</p>
+</header>
+<main>
+  <a class="card" href="leap-tag/">
+    <canvas id="prevLeap" width="480" height="270"></canvas>
+    <div class="info">
+      <h2>Leap Tag</h2>
+      <p>Side-view platformer tag. Run, jump between ledges, bounce on springs and drop through floors. Whoever is IT the least wins.</p>
+      <div class="meta"><span class="new">New</span><span>2–8 players</span><span>Online rooms</span><span>Platformer</span></div>
+      <div class="play">Play Leap Tag</div>
+    </div>
+  </a>
+  <a class="card" href="https://l4feer.github.io/tag-arena/">
+    <canvas id="prevArena" width="480" height="270"></canvas>
+    <div class="info">
+      <h2>Tag Arena</h2>
+      <p>Top-down tag in an arena full of walls. Dodge around cover and pass IT on before the clock runs out.</p>
+      <div class="meta"><span>2–8 players</span><span>Online rooms</span><span>Top-down</span></div>
+      <div class="play">Play Tag Arena</div>
+    </div>
+  </a>
+</main>
+<footer>Both games play online with a room code. On school or office Wi-Fi they automatically switch to a relay.</footer>
+
+<script>
+// Little animated previews (purely decorative).
+const COLORS = ['#4dabf7', '#ffd43b', '#69db7c', '#da77f2'];
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+const leap = document.getElementById('prevLeap').getContext('2d');
+const ledges = [[20, 200, 120], [340, 200, 120], [170, 150, 140], [40, 100, 110], [330, 100, 110], [190, 55, 100]];
+const jumpers = [{ x: 60, base: 200, ph: 0, c: COLORS[0], it: true }, { x: 230, base: 150, ph: 1.6, c: COLORS[1] }, { x: 380, base: 200, ph: 3.1, c: COLORS[2] }, { x: 90, base: 100, ph: 4.4, c: COLORS[3] }];
+function drawLeap(t) {
+  const c = leap, g = c.createLinearGradient(0, 0, 0, 270);
+  g.addColorStop(0, '#1d2350'); g.addColorStop(1, '#4b2f63'); c.fillStyle = g; c.fillRect(0, 0, 480, 270);
+  c.fillStyle = '#0a0c1a88'; [[0, 120, 50], [60, 150, 40], [120, 100, 55], [300, 130, 50], [370, 90, 45], [420, 140, 60]].forEach(([x, y, w]) => c.fillRect(x, y, w, 270));
+  c.fillStyle = '#1a1d33'; c.fillRect(0, 250, 480, 20); c.fillStyle = '#4a5190'; c.fillRect(0, 250, 480, 4);
+  for (const [x, y, w] of ledges) { c.fillStyle = '#353c74'; rr(c, x, y, w, 9, 4); c.fill(); c.fillStyle = '#9aa6ff'; rr(c, x, y, w, 3, 2); c.fill(); }
+  for (const j of jumpers) {
+    const hop = Math.max(0, Math.sin(t * 2.4 + j.ph)) * 38, x = j.x + Math.sin(t * 0.9 + j.ph) * 30, y = j.base - hop;
+    if (j.it) { c.shadowColor = '#ff4d6d'; c.shadowBlur = 14; }
+    c.fillStyle = j.c; rr(c, x - 9, y - 23, 18, 23, 6); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = '#fff'; c.fillRect(x - 5, y - 17, 3, 4); c.fillRect(x + 2, y - 17, 3, 4);
+    if (j.it) { c.fillStyle = '#ff4d6d'; rr(c, x - 9, y - 40, 18, 11, 3); c.fill(); c.fillStyle = '#fff'; c.font = '900 8px system-ui'; c.textAlign = 'center'; c.fillText('IT', x, y - 32); }
+  }
+}
+
+const arena = document.getElementById('prevArena').getContext('2d');
+const walls = [[60, 50, 90, 16], [330, 50, 90, 16], [60, 204, 90, 16], [330, 204, 90, 16], [228, 100, 24, 70]];
+function drawArena(t) {
+  const c = arena; c.fillStyle = '#171c30'; c.fillRect(0, 0, 480, 270);
+  c.strokeStyle = '#1f2540'; c.beginPath(); for (let x = 20; x < 480; x += 20) { c.moveTo(x, 0); c.lineTo(x, 270); } for (let y = 20; y < 270; y += 20) { c.moveTo(0, y); c.lineTo(480, y); } c.stroke();
+  c.fillStyle = '#2f3758'; for (const [x, y, w, h] of walls) c.fillRect(x, y, w, h);
+  const pts = [[240 + Math.cos(t) * 150, 135 + Math.sin(t * 1.3) * 90], [240 + Math.cos(t + 2) * 170, 135 + Math.sin(t * 1.1 + 1) * 95], [240 + Math.cos(t * 0.8 + 4) * 140, 135 + Math.sin(t + 3) * 80], [240 + Math.cos(t * 1.2 + 1) * 120, 135 + Math.sin(t * 0.9 + 5) * 100]];
+  pts.forEach(([x, y], i) => {
+    if (i === 0) { c.beginPath(); c.arc(x, y, 15 + Math.sin(t * 8) * 2, 0, 7); c.fillStyle = 'rgba(255,77,109,.25)'; c.fill(); }
+    c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = COLORS[i]; c.fill();
+    c.lineWidth = 2; c.strokeStyle = i === 0 ? '#ff4d6d' : '#0008'; c.stroke();
+  });
+}
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(ms) { const t = ms / 1000; drawLeap(t); drawArena(t); if (!reduce) requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
